@@ -1,47 +1,45 @@
+import os
+
 import requests
 
+
 def convert_currency(api_key, base_currency, target_currency, amount):
-    # The URL for the API request
-    url = f"https://v6.exchangerate-api.com/v6/{api_key}/pair/{base_currency}/{target_currency}/{amount}"
-
+    url = (
+        f"https://v6.exchangerate-api.com/v6/{api_key}/pair/"
+        f"{base_currency}/{target_currency}/{amount}"
+    )
     try:
-        # Making the 'GET' request (Like a browser fetching a page)
-        response = requests.get(url)
-        
-        # In C++, you'd check status codes manually. Here:
-        response.raise_for_status() 
-
-        # Convert the JSON response into a Python Dictionary (std::map style)
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
         data = response.json()
+    except (requests.exceptions.RequestException, ValueError):
+        print("Could not retrieve the exchange rate. Check the API key, currency codes, and connection.")
+        return
 
-        if data['result'] == 'success':
-            converted_amount = data['conversion_result']
-            rate = data['conversion_rate']
-            
-            print("-" * 30)
-            print(f"Base: {amount} {base_currency}")
-            print(f"Target: {converted_amount:.2f} {target_currency}")
-            print(f"Exchange Rate: 1 {base_currency} = {rate} {target_currency}")
-            print("-" * 30)
-        else:
-            print("Error: API request failed.")
+    if data.get("result") != "success":
+        print("The exchange-rate service could not complete the conversion.")
+        return
 
-    except requests.exceptions.RequestException as e:
-        print(f"Network Error: {e}")
+    converted_amount = data["conversion_result"]
+    rate = data["conversion_rate"]
+    print("-" * 30)
+    print(f"Base: {amount} {base_currency}")
+    print(f"Target: {converted_amount:.2f} {target_currency}")
+    print(f"Exchange Rate: 1 {base_currency} = {rate} {target_currency}")
+    print("-" * 30)
+
 
 if __name__ == "__main__":
-    # --- CONFIGURATION ---
-    # Replace 'YOUR_API_KEY_HERE' with the key from the website
-    MY_API_KEY = "aecb39f0f86ec6323ab1000f"
-    
+    api_key = os.environ.get("EXCHANGE_RATE_API_KEY")
+    if not api_key:
+        raise SystemExit("Set EXCHANGE_RATE_API_KEY before running the converter.")
+
     print("=== Real-Time Currency Converter ===")
-    
-    # Input handling
-    base = input("Enter base currency (e.g., USD, PKR): ").upper()
-    target = input("Enter target currency (e.g., EUR, GBP): ").upper()
-    
+    base = input("Enter base currency (e.g., USD, PKR): ").strip().upper()
+    target = input("Enter target currency (e.g., EUR, GBP): ").strip().upper()
     try:
-        qty = float(input(f"Enter amount in {base}: "))
-        convert_currency(MY_API_KEY, base, target, qty)
+        amount = float(input(f"Enter amount in {base}: "))
     except ValueError:
         print("Invalid input. Please enter a numerical amount.")
+    else:
+        convert_currency(api_key, base, target, amount)
